@@ -12,72 +12,50 @@ class MealListScreen extends StatefulWidget {
 }
 
 class _MealListScreenState extends State<MealListScreen> {
-  List<Meal> meals = [];
+  final CollectionReference<Map<String, dynamic>> mealsCollection =
+      FirebaseFirestore.instance.collection("meals");
 
-  bool isLoading = true;
   bool vegOnly = false;
 
-  String? errorMessage;
+  late Stream<QuerySnapshot<Map<String, dynamic>>> mealStream;
 
-  int _requestId = 0;
+  String lastUpdate = "--:--:--";
 
   @override
   void initState() {
     super.initState();
-    fetchMeals();
+    mealStream = getMealStream();
   }
 
-  // Fetch meals from Firestore
-  Future<void> fetchMeals() async {
-    final requestId = ++_requestId;
+  // Task 1 - Real-time Firestore stream
+  Stream<QuerySnapshot<Map<String, dynamic>>> getMealStream() {
+    Query<Map<String, dynamic>> query = mealsCollection;
 
-    setState(() {
-      isLoading = true;
-      errorMessage = null;
-    });
-
-    try {
-      Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection(
-        "meals",
-      );
-
-      // Task 3 - Firestore vegetarian filter
-      if (vegOnly) {
-        query = query.where("isVeg", isEqualTo: true);
-      }
-
-      final snapshot = await query.get();
-
-      final fetchedMeals = snapshot.docs.map((doc) {
-        return Meal.fromMap(doc.id, doc.data());
-      }).toList();
-
-      if (!mounted || requestId != _requestId) return;
-
-      setState(() {
-        meals = fetchedMeals;
-      });
-    } on FirebaseException catch (e) {
-      if (!mounted || requestId != _requestId) return;
-
-      setState(() {
-        errorMessage = e.code == "permission-denied"
-            ? "Permission denied. Check Firestore rules."
-            : "Unable to load meals. Please try again.";
-      });
-    } catch (e) {
-      if (!mounted || requestId != _requestId) return;
-
-      setState(() {
-        errorMessage = "Something went wrong while loading meals.";
-      });
-    } finally {
-      if (mounted && requestId == _requestId) {
-        setState(() {
-          isLoading = false;
-        });
-      }
+    if (vegOnly) {
+      query = query.where("isVeg", isEqualTo: true);
     }
+
+    return query.snapshots().map((snapshot) {
+      lastUpdate = formatTime(DateTime.now());
+      return snapshot;
+    });
+  }
+
+  // Task 2 - Format time without intl
+  String formatTime(DateTime time) {
+    String hour = time.hour.toString().padLeft(2, "0");
+    String minute = time.minute.toString().padLeft(2, "0");
+    String second = time.second.toString().padLeft(2, "0");
+
+    return "$hour:$minute:$second";
+  }
+
+  // Veg only filter
+  void changeVegFilter(bool value) {
+    setState(() {
+      vegOnly = value;
+      mealStream = getMealStream();
+    });
   }
 
   // Open Add Meal Screen
@@ -91,8 +69,98 @@ class _MealListScreenState extends State<MealListScreen> {
           backgroundColor: Colors.green,
         ),
       );
+    }
+  }
 
-      await fetchMeals();
+  // Task 3 - Update meal availability
+  Future<void> updateAvailability(String id, bool value) async {
+    try {
+      await mealsCollection.doc(id).update({"isAvailable": value});
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Unable to update availability"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  // Task 4 - Delete meal
+  Future<void> deleteMeal(String id) async {
+    try {
+      await mealsCollection.doc(id).delete();
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Meal removed"),
+          backgroundColor: Colors.green,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Unable to delete meal"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  // Delete confirmation dialog
+  Future<void> confirmDelete(Meal meal) async {
+    final bool? confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+
+          icon: const Icon(Icons.delete_outline, color: Colors.red, size: 45),
+
+          title: const Text("Delete Meal"),
+
+          content: Text(
+            "Are you sure you want to delete ${meal.title}?",
+            textAlign: TextAlign.center,
+          ),
+
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context, false);
+              },
+
+              child: const Text("Cancel"),
+            ),
+
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context, true);
+              },
+
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+
+              child: const Text("Delete"),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm == true && mounted) {
+      await deleteMeal(meal.id);
     }
   }
 
@@ -116,231 +184,409 @@ class _MealListScreenState extends State<MealListScreen> {
     }
   }
 
-  // Meal list content
-  Widget buildMealList() {
-    // Loading State
-    if (isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: Color(0xFFD94005)),
-      );
-    }
+  // Task 2 - Live header
+  Widget buildLiveHeader(int totalMeals) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
 
-    // Error State
-    if (errorMessage != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 65, color: Colors.red),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFEDE5),
+        borderRadius: BorderRadius.circular(14),
 
-            const SizedBox(height: 15),
+        border: Border.all(color: const Color(0xFFFFCCBC)),
+      ),
 
-            Text(errorMessage!, textAlign: TextAlign.center),
+      child: Row(
+        children: [
+          const Icon(Icons.circle, color: Colors.green, size: 12),
 
-            const SizedBox(height: 15),
+          const SizedBox(width: 10),
 
-            ElevatedButton.icon(
-              onPressed: fetchMeals,
-              icon: const Icon(Icons.refresh),
-              label: const Text("Try again"),
-            ),
-          ],
-        ),
-      );
-    }
+          Expanded(
+            child: Text(
+              "$totalMeals meals - Last update $lastUpdate",
 
-    // Empty State
-    if (meals.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.restaurant_menu, size: 80, color: Colors.grey),
-
-            SizedBox(height: 15),
-
-            Text(
-              "No meals yet",
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey,
+              style: const TextStyle(
+                color: Color(0xFFD94005),
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
               ),
             ),
-          ],
-        ),
-      );
-    }
+          ),
+        ],
+      ),
+    );
+  }
 
-    // Meal List
-    return RefreshIndicator(
-      onRefresh: fetchMeals,
-      color: const Color(0xFFD94005),
+  // Meal Card
+  Widget buildMealCard(Meal meal) {
+    final bool available = meal.isAvailable;
 
-      child: ListView.builder(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 90),
+    final Color titleColor = available ? Colors.black87 : Colors.grey;
 
-        itemCount: meals.length,
+    final Color detailColor = available ? Colors.black54 : Colors.grey;
 
-        itemBuilder: (context, index) {
-          final meal = meals[index];
+    return Card(
+      key: ValueKey(meal.id),
 
-          return Card(
-            elevation: 2,
-            color: Colors.white,
-            margin: const EdgeInsets.only(bottom: 14),
+      color: available ? Colors.white : const Color(0xFFF0F0F0),
 
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-            ),
+      elevation: available ? 2 : 0,
 
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 16),
 
-              child: Row(
-                children: [
-                  // Meal Icon
-                  Container(
-                    height: 70,
-                    width: 70,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
 
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFE5D9),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
 
-                    child: const Icon(
-                      Icons.restaurant_rounded,
-                      color: Color(0xFFD94005),
-                      size: 35,
-                    ),
+        child: Column(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+
+              children: [
+                // Meal Icon
+                Container(
+                  height: 70,
+                  width: 70,
+
+                  decoration: BoxDecoration(
+                    color: available
+                        ? const Color(0xFFFFE5D9)
+                        : Colors.grey.shade300,
+
+                    borderRadius: BorderRadius.circular(16),
                   ),
 
-                  const SizedBox(width: 14),
+                  child: Icon(
+                    Icons.restaurant_menu_rounded,
+                    size: 35,
 
-                  // Meal Details
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    color: available ? const Color(0xFFD94005) : Colors.grey,
+                  ),
+                ),
 
-                      children: [
-                        // Title and Veg Indicator
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(3),
+                const SizedBox(width: 14),
 
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: meal.isVeg ? Colors.green : Colors.red,
-                                ),
+                // Meal Details
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
 
-                                borderRadius: BorderRadius.circular(4),
-                              ),
+                    children: [
+                      // Veg indicator and title
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(3),
 
-                              child: Icon(
-                                Icons.circle,
-                                size: 10,
-                                semanticLabel: meal.isVeg
-                                    ? "Vegetarian"
-                                    : "Non-vegetarian",
+                            decoration: BoxDecoration(
+                              border: Border.all(
                                 color: meal.isVeg ? Colors.green : Colors.red,
                               ),
+
+                              borderRadius: BorderRadius.circular(4),
                             ),
 
-                            const SizedBox(width: 8),
+                            child: Icon(
+                              Icons.circle,
+                              size: 10,
 
-                            Expanded(
-                              child: Text(
-                                meal.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                              color: meal.isVeg ? Colors.green : Colors.red,
 
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              semanticLabel: meal.isVeg
+                                  ? "Vegetarian"
+                                  : "Non-vegetarian",
+                            ),
+                          ),
+
+                          const SizedBox(width: 8),
+
+                          Expanded(
+                            child: Text(
+                              meal.title,
+
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: titleColor,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
+                      ),
 
-                        const SizedBox(height: 8),
+                      const SizedBox(height: 8),
 
-                        // Chef Name
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.person_outline,
-                              size: 17,
-                              color: Colors.grey,
-                            ),
+                      // Chef Name
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.person_outline,
+                            size: 17,
+                            color: detailColor,
+                          ),
 
-                            const SizedBox(width: 5),
+                          const SizedBox(width: 5),
 
-                            Expanded(
-                              child: Text(
-                                meal.chefName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                          Expanded(
+                            child: Text(
+                              meal.chefName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
 
-                                style: const TextStyle(
-                                  color: Colors.black54,
-                                  fontSize: 14,
-                                ),
+                              style: TextStyle(
+                                color: detailColor,
+                                fontSize: 14,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
+                      ),
 
-                        const SizedBox(height: 5),
+                      const SizedBox(height: 5),
 
-                        // City
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.location_on_outlined,
-                              size: 17,
-                              color: Colors.grey,
-                            ),
+                      // City
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 17,
+                            color: detailColor,
+                          ),
 
-                            const SizedBox(width: 5),
+                          const SizedBox(width: 5),
 
-                            Expanded(
-                              child: Text(
-                                meal.city,
+                          Expanded(
+                            child: Text(
+                              meal.city,
 
-                                style: const TextStyle(
-                                  color: Colors.black54,
-                                  fontSize: 14,
-                                ),
+                              style: TextStyle(
+                                color: detailColor,
+                                fontSize: 14,
                               ),
                             ),
-                          ],
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      // Price
+                      Text(
+                        "₹${meal.pricePerPlate} / plate",
+
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+
+                          color: available
+                              ? const Color(0xFFD94005)
+                              : Colors.grey,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Task 4 - Delete button
+                IconButton(
+                  tooltip: "Delete Meal",
+
+                  onPressed: () {
+                    confirmDelete(meal);
+                  },
+
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Colors.red,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            const Divider(),
+
+            const SizedBox(height: 5),
+
+            // Task 3 - Availability Section
+            Row(
+              children: [
+                // Available / Sold out badge
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+
+                    decoration: BoxDecoration(
+                      color: available
+                          ? const Color(0xFFE8F5E9)
+                          : const Color(0xFFFFEBEE),
+
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+
+                      children: [
+                        Icon(
+                          available
+                              ? Icons.check_circle_outline
+                              : Icons.cancel_outlined,
+
+                          size: 16,
+
+                          color: available ? Colors.green : Colors.red,
                         ),
 
-                        const SizedBox(height: 10),
+                        const SizedBox(width: 5),
 
-                        // Price
-                        Text(
-                          "₹${meal.pricePerPlate} / plate",
+                        Flexible(
+                          child: Text(
+                            available ? "Available" : "Sold out",
 
-                          style: const TextStyle(
-                            fontSize: 18,
-                            color: Color(0xFFD94005),
-                            fontWeight: FontWeight.bold,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+
+                              color: available ? Colors.green : Colors.red,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+
+                const Spacer(),
+
+                Switch(
+                  value: meal.isAvailable,
+
+                  activeThumbColor: Colors.green,
+                  inactiveThumbColor: Colors.grey,
+
+                  onChanged: (value) {
+                    updateAvailability(meal.id, value);
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Task 1 - StreamBuilder
+  Widget buildMealStream() {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      key: ValueKey(vegOnly),
+
+      stream: mealStream,
+
+      builder: (context, snapshot) {
+        // Error State
+        if (snapshot.hasError) {
+          return const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+
+              children: [
+                Icon(Icons.error_outline, color: Colors.red, size: 65),
+
+                SizedBox(height: 15),
+
+                Text(
+                  "Unable to load meals.",
+                  textAlign: TextAlign.center,
+
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                ),
+
+                SizedBox(height: 8),
+
+                Text(
+                  "Check your connection and Firestore permissions.",
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
           );
-        },
-      ),
+        }
+
+        // Loading State
+        if (snapshot.connectionState == ConnectionState.waiting ||
+            !snapshot.hasData) {
+          return const Center(
+            child: CircularProgressIndicator(color: Color(0xFFD94005)),
+          );
+        }
+
+        final documents = snapshot.data!.docs;
+
+        final meals = documents.map((doc) {
+          return Meal.fromMap(doc.id, doc.data());
+        }).toList();
+
+        return Column(
+          children: [
+            // Live count and timestamp
+            buildLiveHeader(meals.length),
+
+            const SizedBox(height: 16),
+
+            // Empty State
+            if (meals.isEmpty)
+              const Expanded(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+
+                    children: [
+                      Icon(Icons.restaurant_menu, size: 80, color: Colors.grey),
+
+                      SizedBox(height: 15),
+
+                      Text(
+                        "No meals yet",
+
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            // Meal List
+            else
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 90),
+
+                  itemCount: meals.length,
+
+                  itemBuilder: (context, index) {
+                    return buildMealCard(meals[index]);
+                  },
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -358,9 +604,11 @@ class _MealListScreenState extends State<MealListScreen> {
 
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+
           children: [
             const Text(
               "HomeChef Hub",
+
               style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
             ),
 
@@ -368,6 +616,7 @@ class _MealListScreenState extends State<MealListScreen> {
 
             Text(
               userEmail,
+
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
 
@@ -377,18 +626,14 @@ class _MealListScreenState extends State<MealListScreen> {
         ),
 
         actions: [
-          IconButton(
-            tooltip: "Refresh",
-            onPressed: isLoading ? null : fetchMeals,
-            icon: const Icon(Icons.refresh),
-          ),
-
+          // Logout
           IconButton(
             tooltip: "Logout",
             onPressed: logout,
             icon: const Icon(Icons.logout_rounded),
           ),
 
+          // Previous session screens
           PopupMenuButton<String>(
             onSelected: (value) {
               Navigator.pushNamed(context, value);
@@ -417,19 +662,8 @@ class _MealListScreenState extends State<MealListScreen> {
           children: [
             const Text(
               "Discover Meals",
+
               style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
-            ),
-
-            const SizedBox(height: 5),
-
-            Text(
-              isLoading
-                  ? "Loading meals..."
-                  : errorMessage != null
-                  ? "Could not load meals"
-                  : "${meals.length} meals found",
-
-              style: const TextStyle(fontSize: 15, color: Colors.grey),
             ),
 
             const SizedBox(height: 16),
@@ -446,36 +680,36 @@ class _MealListScreenState extends State<MealListScreen> {
 
                 title: const Text(
                   "Veg only",
+
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
 
                 value: vegOnly,
+
                 activeThumbColor: Colors.green,
 
-                onChanged: (value) {
-                  setState(() {
-                    vegOnly = value;
-                  });
-
-                  fetchMeals();
-                },
+                onChanged: changeVegFilter,
               ),
             ),
 
             const SizedBox(height: 16),
 
-            Expanded(child: buildMealList()),
+            Expanded(child: buildMealStream()),
           ],
         ),
       ),
 
       floatingActionButton: FloatingActionButton.extended(
         onPressed: addMeal,
+
         backgroundColor: const Color(0xFFD94005),
         foregroundColor: Colors.white,
+
         icon: const Icon(Icons.add),
+
         label: const Text(
           "Add Meal",
+
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
