@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:homechef_hub/widgets/photo_strip.dart';
+import 'package:homechef_hub/widgets/photo_picker_buttons.dart';
+// import 'package:homechef_hub/widgets/photo_strip.dart';
 
 import '../models/meal.dart';
 
@@ -24,7 +25,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
   bool isVeg = true;
   bool isSaving = false;
-  String? selectedPhoto;
+  Uint8List? selectedPhotoBytes;
 
   // Save meal to Firestore
   Future<void> saveMeal() async {
@@ -32,12 +33,31 @@ class _AddMealScreenState extends State<AddMealScreen> {
       return;
     }
 
-    // Check whether image is selected
-    if (selectedPhoto == null) {
+    final bytes = selectedPhotoBytes;
+
+    // Check for selected image
+    if (bytes == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Please select a meal photo"),
           backgroundColor: Colors.orange,
+        ),
+      );
+
+      return;
+    }
+
+    // Calculate image size
+    final int photoKb = (bytes.length / 1000).ceil();
+
+    // Validate image size
+    if (bytes.length > 150000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Photo too large: $photoKb KB, limit 150 KB"),
+
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
         ),
       );
 
@@ -49,35 +69,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
     });
 
     try {
-      // Load selected image from assets
-      final data = await rootBundle.load(selectedPhoto!);
-
-      // Convert ByteData into Uint8List
-      final bytes = data.buffer.asUint8List(
-        data.offsetInBytes,
-        data.lengthInBytes,
-      );
-
-      // Calculate original image size
-      final int photoKb = (bytes.length / 1000).ceil();
-
-      // Maximum image size 150000 bytes
-      if (bytes.length > 150000) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("Photo too large: $photoKb KB, limit 150 KB"),
-
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-
-        return;
-      }
-
-      // Convert image into Base64
+      // Convert selected image bytes into Base64
       final String photoBase64 = base64Encode(bytes);
 
       // Create meal object
@@ -96,11 +88,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
         photoKb: photoKb,
       );
 
-      // Save meal to Firestore
+      // Save to Firestore
       await FirebaseFirestore.instance.collection("meals").add(meal.toMap());
 
       debugPrint("Meal saved successfully");
-      debugPrint("Photo size: $photoKb KB");
+      debugPrint("Image size: $photoKb KB");
 
       if (!mounted) return;
 
@@ -122,7 +114,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Unable to load or save the meal photo"),
+          content: Text("Something went wrong"),
           backgroundColor: Colors.red,
         ),
       );
@@ -366,69 +358,165 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
                   const SizedBox(height: 25),
 
+                  const SizedBox(height: 25),
+
                   const Text(
                     "Meal Photo",
+
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
 
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 6),
 
                   const Text(
-                    "Select a photo for your meal. Maximum size 150 KB.",
+                    "Take a photo or choose from gallery. Maximum 150 KB.",
+
                     style: TextStyle(color: Colors.grey, fontSize: 13),
                   ),
 
                   const SizedBox(height: 15),
 
-                  IgnorePointer(
-                    ignoring: isSaving,
+                  // Image Preview
+                  Container(
+                    height: 200,
+                    width: double.infinity,
 
-                    child: PhotoStrip(
-                      selectedPhoto: selectedPhoto,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF3E0),
 
-                      onPhotoSelected: (photo) {
-                        setState(() {
-                          selectedPhoto = photo;
-                        });
-                      },
+                      borderRadius: BorderRadius.circular(18),
+
+                      border: Border.all(color: const Color(0xFFFFCCBC)),
                     ),
+
+                    child: selectedPhotoBytes == null
+                        ? const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+
+                            children: [
+                              Icon(
+                                Icons.add_photo_alternate_outlined,
+                                size: 60,
+                                color: Color(0xFFD94005),
+                              ),
+
+                              SizedBox(height: 10),
+
+                              Text(
+                                "No photo selected",
+
+                                style: TextStyle(
+                                  color: Colors.grey,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ],
+                          )
+                        : Stack(
+                            children: [
+                              Positioned.fill(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(18),
+
+                                  child: Image.memory(
+                                    selectedPhotoBytes!,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
+
+                              // Remove image button
+                              Positioned(
+                                top: 10,
+                                right: 10,
+
+                                child: CircleAvatar(
+                                  backgroundColor: Colors.black54,
+
+                                  child: IconButton(
+                                    onPressed: isSaving
+                                        ? null
+                                        : () {
+                                            setState(() {
+                                              selectedPhotoBytes = null;
+                                            });
+                                          },
+
+                                    icon: const Icon(
+                                      Icons.close,
+                                      color: Colors.white,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
 
                   const SizedBox(height: 12),
 
-                  if (selectedPhoto != null)
+                  // Image Size Information
+                  if (selectedPhotoBytes != null)
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
 
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F5E9),
+                        color: selectedPhotoBytes!.length > 150000
+                            ? const Color(0xFFFFEBEE)
+                            : const Color(0xFFE8F5E9),
+
                         borderRadius: BorderRadius.circular(12),
                       ),
 
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.check_circle_outline,
-                            color: Colors.green,
-                            size: 20,
+                          Icon(
+                            selectedPhotoBytes!.length > 150000
+                                ? Icons.error_outline
+                                : Icons.check_circle_outline,
+
+                            color: selectedPhotoBytes!.length > 150000
+                                ? Colors.red
+                                : Colors.green,
                           ),
 
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 10),
 
                           Expanded(
                             child: Text(
-                              "Selected: ${selectedPhoto!.split('/').last}",
+                              "Image size: "
+                              "${(selectedPhotoBytes!.length / 1000).ceil()} KB"
+                              " / 150 KB",
 
-                              style: const TextStyle(
-                                color: Colors.green,
-                                fontWeight: FontWeight.w500,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+
+                                color: selectedPhotoBytes!.length > 150000
+                                    ? Colors.red
+                                    : Colors.green,
                               ),
                             ),
                           ),
                         ],
                       ),
                     ),
+
+                  const SizedBox(height: 15),
+
+                  // Camera and Gallery Buttons
+                  PhotoPickerButtons(
+                    maxWidth: 600,
+                    imageQuality: 60,
+                    enabled: !isSaving,
+
+                    onPhotoSelected: (bytes) {
+                      setState(() {
+                        selectedPhotoBytes = bytes;
+                      });
+                    },
+                  ),
 
                   const SizedBox(height: 25),
 

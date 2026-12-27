@@ -651,14 +651,67 @@ class _MealListScreenState extends State<MealListScreen> {
             },
 
             itemBuilder: (context) => const [
-              PopupMenuItem(value: "/chefs", child: Text("Chef List")),
+              PopupMenuItem(
+                value: "/profile-photo",
+
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.account_circle_outlined,
+                      color: Color(0xFFD94005),
+                    ),
+
+                    SizedBox(width: 12),
+
+                    Text("Profile Photo"),
+                  ],
+                ),
+              ),
+
+              PopupMenuItem(
+                value: "/chefs",
+
+                child: Row(
+                  children: [
+                    Icon(Icons.restaurant, color: Color(0xFFD94005)),
+
+                    SizedBox(width: 12),
+
+                    Text("Chef List"),
+                  ],
+                ),
+              ),
 
               PopupMenuItem(
                 value: "/firebase-status",
-                child: Text("Firebase Status"),
+
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.local_fire_department_outlined,
+                      color: Color(0xFFD94005),
+                    ),
+
+                    SizedBox(width: 12),
+
+                    Text("Firebase Status"),
+                  ],
+                ),
               ),
 
-              PopupMenuItem(value: "/cloud-plan", child: Text("Cloud Plan")),
+              PopupMenuItem(
+                value: "/cloud-plan",
+
+                child: Row(
+                  children: [
+                    Icon(Icons.cloud_outlined, color: Color(0xFFD94005)),
+
+                    SizedBox(width: 12),
+
+                    Text("Cloud Plan"),
+                  ],
+                ),
+              ),
             ],
           ),
         ],

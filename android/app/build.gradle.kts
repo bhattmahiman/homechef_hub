@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace = "com.example.homechef_hub"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
