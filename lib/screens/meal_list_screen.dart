@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
+import '../providers/session_provider.dart';
 import 'package:homechef_hub/widgets/meal_photo.dart';
 
 import '../models/meal.dart';
@@ -167,18 +168,18 @@ class _MealListScreenState extends State<MealListScreen> {
 
   // Logout
   Future<void> logout() async {
-    try {
-      await FirebaseAuth.instance.signOut();
+    final session = context.read<SessionProvider>();
 
-      if (!mounted) return;
+    final success = await session.logout();
 
+    if (!mounted) return;
+
+    if (success) {
       Navigator.pushNamedAndRemoveUntil(context, "/login", (route) => false);
-    } catch (e) {
-      if (!mounted) return;
-
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Unable to logout"),
+        SnackBar(
+          content: Text(session.errorMessage ?? "Unable to logout"),
           backgroundColor: Colors.red,
         ),
       );
@@ -603,7 +604,9 @@ class _MealListScreenState extends State<MealListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final String userEmail = FirebaseAuth.instance.currentUser?.email ?? "";
+    final session = context.watch<SessionProvider>();
+
+    final String userEmail = session.user?.email ?? "";
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8F8),
@@ -637,10 +640,21 @@ class _MealListScreenState extends State<MealListScreen> {
         ),
 
         actions: [
+          IconButton(
+            tooltip: "My Profile",
+
+            onPressed: () {
+              Navigator.pushNamed(context, "/profile");
+            },
+
+            icon: const Icon(Icons.account_circle_outlined, size: 28),
+          ),
           // Logout
           IconButton(
             tooltip: "Logout",
-            onPressed: logout,
+
+            onPressed: session.isLoading ? null : logout,
+
             icon: const Icon(Icons.logout_rounded),
           ),
 

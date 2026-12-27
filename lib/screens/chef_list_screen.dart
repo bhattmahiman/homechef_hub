@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
+import '../providers/session_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:homechef_hub/models/chef.dart';
 import 'package:homechef_hub/screens/add_chef_screen.dart';
@@ -191,18 +192,18 @@ class _ChefListScreenState extends State<ChefListScreen> {
   }
 
   Future<void> logout() async {
-    try {
-      await FirebaseAuth.instance.signOut();
+    final session = context.read<SessionProvider>();
 
-      if (!mounted) return;
+    final success = await session.logout();
 
+    if (!mounted) return;
+
+    if (success) {
       Navigator.pushNamedAndRemoveUntil(context, "/login", (route) => false);
-    } catch (e) {
-      if (!mounted) return;
-
+    } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Unable to logout. Please try again."),
+        SnackBar(
+          content: Text(session.errorMessage ?? "Unable to logout"),
           backgroundColor: Colors.red,
         ),
       );
@@ -211,8 +212,10 @@ class _ChefListScreenState extends State<ChefListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final session = context.watch<SessionProvider>();
+
     final String userEmail = widget.isFirebaseConnected
-        ? FirebaseAuth.instance.currentUser?.email ?? "Guest"
+        ? session.user?.email ?? "Guest"
         : "Offline Mode";
     return Scaffold(
       appBar: AppBar(

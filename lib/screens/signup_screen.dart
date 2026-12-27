@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '../utils/auth_error.dart';
+import 'package:provider/provider.dart';
+import '../providers/session_provider.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -12,70 +12,82 @@ class SignupScreen extends StatefulWidget {
 class _SignupScreenState extends State<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
 
+  final nameController = TextEditingController();
+  final cityController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
 
-  bool isLoading = false;
   bool hidePassword = true;
   bool hideConfirmPassword = true;
 
+  String selectedRole = "Customer";
+
+  final List<String> roles = ["Customer", "Chef"];
+
   Future<void> signup() async {
-    if (isLoading || !_formKey.currentState!.validate()) {
+    if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    setState(() {
-      isLoading = true;
-    });
+    final session = context.read<SessionProvider>();
 
-    try {
-      UserCredential credential = await FirebaseAuth.instance
-          .createUserWithEmailAndPassword(
-            email: emailController.text.trim(),
-            password: passwordController.text,
-          );
+    if (session.isLoading) return;
 
-      if (!mounted) return;
+    final success = await session.signUp(
+      name: nameController.text.trim(),
+      email: emailController.text.trim(),
+      city: cityController.text.trim(),
+      role: selectedRole,
+      password: passwordController.text,
+    );
 
-      final uid = credential.user!.uid;
+    if (!mounted) return;
 
+    if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("Account created successfully\nUID: $uid"),
+          content: Text(
+            "Account created successfully\n"
+            "UID: ${session.user?.uid}",
+          ),
           backgroundColor: Colors.green,
           duration: const Duration(seconds: 5),
         ),
       );
 
       Navigator.pushNamedAndRemoveUntil(context, "/home", (route) => false);
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(session.errorMessage ?? "Registration failed"),
+          backgroundColor: Colors.red,
+        ),
+      );
 
-      showAuthError(context, e.code);
-    } catch (e) {
-      if (!mounted) return;
+      // Authentication succeeded but profile creation failed
+      if (session.user != null) {
+        Navigator.pushNamedAndRemoveUntil(context, "/home", (route) => false);
 
-      showAuthError(context, "unknown");
-    } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
+        Navigator.pushNamed(context, "/profile");
       }
     }
   }
 
   @override
   void dispose() {
+    nameController.dispose();
+    cityController.dispose();
     emailController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
+
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = context.watch<SessionProvider>().isLoading;
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8F8),
 
@@ -115,6 +127,128 @@ class _SignupScreenState extends State<SignupScreen> {
                 const Text(
                   "Join HomeChef Hub to discover homemade food.",
                   style: TextStyle(color: Colors.grey, fontSize: 15),
+                ),
+
+                SizedBox(height: 30),
+
+                // Full Name
+                TextFormField(
+                  controller: nameController,
+                  enabled: !isLoading,
+                  textCapitalization: TextCapitalization.words,
+
+                  decoration: InputDecoration(
+                    labelText: "Full Name",
+                    prefixIcon: const Icon(Icons.person_outline),
+
+                    filled: true,
+                    fillColor: Colors.white,
+
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return "Please enter your name";
+                    }
+
+                    if (value.trim().length < 2) {
+                      return "Name must contain at least 2 characters";
+                    }
+
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 18),
+
+                // City
+                TextFormField(
+                  controller: cityController,
+                  enabled: !isLoading,
+                  textCapitalization: TextCapitalization.words,
+
+                  decoration: InputDecoration(
+                    labelText: "City",
+                    prefixIcon: const Icon(Icons.location_city_outlined),
+
+                    filled: true,
+                    fillColor: Colors.white,
+
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return "Please enter your city";
+                    }
+
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 18),
+
+                // Role Dropdown
+                DropdownButtonFormField<String>(
+                  initialValue: selectedRole,
+
+                  decoration: InputDecoration(
+                    labelText: "Select Role",
+                    prefixIcon: const Icon(Icons.badge_outlined),
+
+                    filled: true,
+                    fillColor: Colors.white,
+
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+
+                  items: roles.map((role) {
+                    return DropdownMenuItem<String>(
+                      value: role,
+
+                      child: Row(
+                        children: [
+                          Icon(
+                            role == "Chef"
+                                ? Icons.restaurant_menu
+                                : Icons.person_outline,
+
+                            size: 20,
+                            color: const Color(0xFFD94005),
+                          ),
+
+                          const SizedBox(width: 10),
+
+                          Text(role),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+
+                  onChanged: isLoading
+                      ? null
+                      : (value) {
+                          if (value != null) {
+                            setState(() {
+                              selectedRole = value;
+                            });
+                          }
+                        },
+
+                  validator: (value) {
+                    if (value == null) {
+                      return "Please select a role";
+                    }
+
+                    return null;
+                  },
                 ),
 
                 const SizedBox(height: 30),

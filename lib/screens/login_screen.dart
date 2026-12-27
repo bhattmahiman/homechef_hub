@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import '../utils/auth_error.dart';
+import 'package:provider/provider.dart';
+import '../providers/session_provider.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -15,26 +15,25 @@ class _LoginScreenState extends State<LoginScreen> {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
-  bool isLoading = false;
   bool hidePassword = true;
 
   Future<void> login() async {
-    if (isLoading || !_formKey.currentState!.validate()) {
+    if (!_formKey.currentState!.validate()) {
       return;
     }
 
-    setState(() {
-      isLoading = true;
-    });
+    final session = context.read<SessionProvider>();
 
-    try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: emailController.text.trim(),
-        password: passwordController.text,
-      );
+    if (session.isLoading) return;
 
-      if (!mounted) return;
+    final success = await session.login(
+      email: emailController.text.trim(),
+      password: passwordController.text,
+    );
 
+    if (!mounted) return;
+
+    if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Login successful"),
@@ -43,20 +42,13 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       Navigator.pushNamedAndRemoveUntil(context, "/home", (route) => false);
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-
-      showAuthError(context, e.code);
-    } catch (e) {
-      if (!mounted) return;
-
-      showAuthError(context, "unknown");
-    } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(session.errorMessage ?? "Login failed"),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -69,6 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = context.watch<SessionProvider>().isLoading;
     return Scaffold(
       backgroundColor: const Color(0xFFF8F8F8),
 

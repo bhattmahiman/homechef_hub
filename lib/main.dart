@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:homechef_hub/screens/add_meal_screen.dart';
-import 'package:homechef_hub/screens/cloud_plan_screen.dart';
-import 'package:homechef_hub/screens/meal_list_screen.dart';
-import 'package:homechef_hub/screens/profile_photo_screen.dart';
+import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
-import 'screens/chef_list_screen.dart';
-import 'screens/firebase_status_screen.dart';
+
+import 'providers/session_provider.dart';
+
 import 'screens/splash_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/signup_screen.dart';
+import 'screens/chef_list_screen.dart';
+import 'screens/cloud_plan_screen.dart';
+import 'screens/firebase_status_screen.dart';
+import 'screens/meal_list_screen.dart';
+import 'screens/add_meal_screen.dart';
+import 'screens/profile_photo_screen.dart';
+import 'screens/profile_screen.dart';
 
 const bool simulateFailure = false;
 
@@ -35,7 +40,16 @@ Future<void> main() async {
     debugPrint("Firebase initialization failed: $e");
   }
 
-  runApp(MyApp(isFirebaseConnected: isFirebaseConnected));
+  runApp(
+    ChangeNotifierProvider(
+      lazy: false,
+
+      create: (context) =>
+          SessionProvider(isFirebaseConnected: isFirebaseConnected),
+
+      child: MyApp(isFirebaseConnected: isFirebaseConnected),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -52,15 +66,16 @@ class MyApp extends StatelessWidget {
 
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFD94005)),
+
         scaffoldBackgroundColor: const Color(0xFFF8F8F8),
+
         useMaterial3: true,
       ),
 
       initialRoute: "/splash",
 
       routes: {
-        "/splash": (context) =>
-            SplashScreen(isFirebaseConnected: isFirebaseConnected),
+        "/splash": (context) => const SplashScreen(),
 
         "/login": (context) => const LoginScreen(),
 
@@ -81,6 +96,8 @@ class MyApp extends StatelessWidget {
             FirebaseStatusScreen(isFirebaseConnected: isFirebaseConnected),
 
         "/profile-photo": (context) => const ProfilePhotoScreen(),
+
+        "/profile": (context) => const ProfileScreen(),
       },
     );
   }
