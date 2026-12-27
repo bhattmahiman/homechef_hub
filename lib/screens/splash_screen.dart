@@ -1,7 +1,10 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+  final bool isFirebaseConnected;
+
+  const SplashScreen({super.key, required this.isFirebaseConnected});
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -19,7 +22,19 @@ class _SplashScreenState extends State<SplashScreen> {
 
     if (!mounted) return;
 
-    Navigator.pushReplacementNamed(context, "/home");
+    // Preserve Session 2 local-only functionality
+    if (!widget.isFirebaseConnected) {
+      Navigator.pushReplacementNamed(context, "/home");
+      return;
+    }
+
+    final User? currentUser = FirebaseAuth.instance.currentUser;
+
+    if (currentUser != null) {
+      Navigator.pushReplacementNamed(context, "/home");
+    } else {
+      Navigator.pushReplacementNamed(context, "/login");
+    }
   }
 
   @override

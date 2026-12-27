@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:homechef_hub/models/chef.dart';
 import 'package:homechef_hub/screens/add_chef_screen.dart';
@@ -189,22 +190,57 @@ class _ChefListScreenState extends State<ChefListScreen> {
     }
   }
 
+  Future<void> logout() async {
+    try {
+      await FirebaseAuth.instance.signOut();
+
+      if (!mounted) return;
+
+      Navigator.pushNamedAndRemoveUntil(context, "/login", (route) => false);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Unable to logout. Please try again."),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final String userEmail = widget.isFirebaseConnected
+        ? FirebaseAuth.instance.currentUser?.email ?? "Guest"
+        : "Offline Mode";
     return Scaffold(
       appBar: AppBar(
         backgroundColor: const Color(0xFFD94005),
         foregroundColor: Colors.white,
+        toolbarHeight: 75,
 
-        title: const Text(
-          "HomeChef Hub",
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              "HomeChef Hub",
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+
+            const SizedBox(height: 4),
+
+            Text(
+              userEmail,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, color: Colors.white70),
+            ),
+          ],
         ),
 
-        centerTitle: true,
-
         actions: [
-          // Cloud Plan Screen
+          // Cloud Plan
           IconButton(
             tooltip: "Cloud Plan",
             onPressed: () {
@@ -215,19 +251,27 @@ class _ChefListScreenState extends State<ChefListScreen> {
                 ),
               );
             },
-            icon: const Icon(Icons.cloud_outlined, size: 26),
+            icon: const Icon(Icons.cloud_outlined),
           ),
 
-          // Firebase Status Screen
+          // Firebase Status
           IconButton(
             tooltip: "Firebase Status",
             onPressed: () {
               Navigator.pushNamed(context, "/firebase-status");
             },
-            icon: const Icon(Icons.local_fire_department_outlined, size: 28),
+            icon: const Icon(Icons.local_fire_department_outlined),
           ),
 
-          const SizedBox(width: 8),
+          // Logout
+          if (widget.isFirebaseConnected)
+            IconButton(
+              tooltip: "Logout",
+              onPressed: logout,
+              icon: const Icon(Icons.logout_rounded),
+            ),
+
+          const SizedBox(width: 5),
         ],
       ),
 

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+
 import 'firebase_options.dart';
 import 'screens/chef_list_screen.dart';
 import 'screens/firebase_status_screen.dart';
 import 'screens/splash_screen.dart';
+import 'screens/login_screen.dart';
+import 'screens/signup_screen.dart';
 
-// Change to true for testing Firebase failure
 const bool simulateFailure = false;
 
 Future<void> main() async {
@@ -14,7 +16,6 @@ Future<void> main() async {
   bool isFirebaseConnected = false;
 
   try {
-    // Simulate Firebase initialization failure
     if (simulateFailure) {
       throw Exception("Simulated Firebase failure");
     }
@@ -26,11 +27,7 @@ Future<void> main() async {
     isFirebaseConnected = true;
 
     debugPrint("Firebase initialized successfully");
-    debugPrint("Project ID: ${Firebase.app().options.projectId}");
-    debugPrint("App ID: ${Firebase.app().options.appId}");
   } catch (e) {
-    isFirebaseConnected = false;
-
     debugPrint("Firebase initialization failed: $e");
   }
 
@@ -46,6 +43,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+
       title: "HomeChef Hub",
 
       theme: ThemeData(
@@ -57,7 +55,12 @@ class MyApp extends StatelessWidget {
       initialRoute: "/splash",
 
       routes: {
-        "/splash": (context) => const SplashScreen(),
+        "/splash": (context) =>
+            SplashScreen(isFirebaseConnected: isFirebaseConnected),
+
+        "/login": (context) => const LoginScreen(),
+
+        "/signup": (context) => const SignupScreen(),
 
         "/home": (context) =>
             ChefListScreen(isFirebaseConnected: isFirebaseConnected),
