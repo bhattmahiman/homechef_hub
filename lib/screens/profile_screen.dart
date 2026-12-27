@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:convert';
+import 'dart:typed_data';
+import '../widgets/photo_picker_buttons.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/session_provider.dart';
@@ -25,6 +28,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool profileExists = false;
 
   String? errorMessage;
+  Uint8List? profilePhoto;
 
   @override
   void initState() {
@@ -71,6 +75,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
         email = data?["email"] as String? ?? user.email ?? "";
 
         role = data?["role"] as String? ?? "Customer";
+
+        String photoBase64 = data?["photoBase64"] ?? "";
+
+        if (photoBase64.isNotEmpty) {
+          try {
+            profilePhoto = base64Decode(photoBase64);
+          } catch (e) {
+            profilePhoto = null;
+          }
+        } else {
+          profilePhoto = null;
+        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -111,6 +127,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         await document.update({
           "name": nameController.text.trim(),
           "city": cityController.text.trim(),
+          if (profilePhoto != null) "photoBase64": base64Encode(profilePhoto!),
         });
       } else {
         // Create missing profile for older accounts
@@ -297,15 +314,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                         child: Column(
                           children: [
-                            const CircleAvatar(
+                            CircleAvatar(
                               radius: 45,
-                              backgroundColor: Colors.white,
+                              backgroundColor: Colors.orange.shade100,
+                              backgroundImage: profilePhoto != null
+                                  ? MemoryImage(profilePhoto!)
+                                  : null,
+                              child: profilePhoto == null
+                                  ? const Icon(
+                                      Icons.person,
+                                      size: 50,
+                                      color: Colors.deepOrange,
+                                    )
+                                  : null,
+                            ),
 
-                              child: Icon(
-                                Icons.person,
-                                color: Color(0xFFD94005),
-                                size: 55,
-                              ),
+                            const SizedBox(height: 12),
+
+                            PhotoPickerButtons(
+                              maxWidth: 300,
+                              imageQuality: 60,
+                              isProfile: false,
+                              enabled: !isSaving,
+                              onPhotoSelected: (Uint8List bytes) {
+                                if (!mounted) return;
+
+                                if (bytes.lengthInBytes > 100000) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        "Image is too large. Select an image under 100000 bytes.",
+                                      ),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                  return;
+                                }
+
+                                setState(() {
+                                  profilePhoto = bytes;
+                                });
+                              },
                             ),
 
                             const SizedBox(height: 15),

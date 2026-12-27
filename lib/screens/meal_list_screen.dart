@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../providers/session_provider.dart';
 import 'package:homechef_hub/widgets/meal_photo.dart';
+import '../widgets/user_avatar_header.dart';
 
 import '../models/meal.dart';
 
@@ -22,6 +23,62 @@ class _MealListScreenState extends State<MealListScreen> {
   late Stream<QuerySnapshot<Map<String, dynamic>>> mealStream;
 
   String lastUpdate = "--:--:--";
+
+  final Set<String> orderingMealIds = {};
+
+  Future<void> placeOrder(Meal meal) async {
+    final user = context.read<SessionProvider>().user;
+
+    if (user == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Please login first")));
+      return;
+    }
+
+    if (!meal.isAvailable || orderingMealIds.contains(meal.id)) {
+      return;
+    }
+
+    setState(() {
+      orderingMealIds.add(meal.id);
+    });
+
+    try {
+      await FirebaseFirestore.instance.collection("orders").add({
+        "mealId": meal.id,
+        "mealTitle": meal.title,
+        "pricePerPlate": meal.pricePerPlate,
+        "customerUid": user.uid,
+        "status": "placed",
+        "placedAt": Timestamp.now(),
+      });
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("${meal.title} ordered successfully!"),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Failed to place order: $e"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          orderingMealIds.remove(meal.id);
+        });
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -494,6 +551,55 @@ class _MealListScreenState extends State<MealListScreen> {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: ElevatedButton.icon(
+                onPressed:
+                    meal.isAvailable && !orderingMealIds.contains(meal.id)
+                    ? () => placeOrder(meal)
+                    : null,
+
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.deepOrange,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: Colors.grey.shade300,
+                  disabledForegroundColor: Colors.grey.shade700,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+
+                icon: orderingMealIds.contains(meal.id)
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.deepOrange,
+                        ),
+                      )
+                    : Icon(
+                        meal.isAvailable
+                            ? Icons.shopping_bag_outlined
+                            : Icons.block,
+                      ),
+
+                label: Text(
+                  orderingMealIds.contains(meal.id)
+                      ? "Placing Order..."
+                      : meal.isAvailable
+                      ? "Order"
+                      : "Sold Out",
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -616,28 +722,7 @@ class _MealListScreenState extends State<MealListScreen> {
         foregroundColor: Colors.white,
         toolbarHeight: 75,
 
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-
-          children: [
-            const Text(
-              "HomeChef Hub",
-
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-            ),
-
-            const SizedBox(height: 4),
-
-            Text(
-              userEmail,
-
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-
-              style: const TextStyle(fontSize: 13, color: Colors.white70),
-            ),
-          ],
-        ),
+        title: const UserAvatarHeader(),
 
         actions: [
           IconButton(
@@ -723,6 +808,19 @@ class _MealListScreenState extends State<MealListScreen> {
                     SizedBox(width: 12),
 
                     Text("Cloud Plan"),
+                  ],
+                ),
+              ),
+
+              PopupMenuItem<String>(
+                value: "/my-orders",
+                child: Row(
+                  children: [
+                    Icon(Icons.shopping_bag_outlined, color: Colors.deepOrange),
+
+                    SizedBox(width: 12),
+
+                    Text("My Orders"),
                   ],
                 ),
               ),

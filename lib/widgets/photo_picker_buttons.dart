@@ -188,14 +188,17 @@ class _PhotoPickerButtonsState extends State<PhotoPickerButtons> {
                         ? null
                         : () => pickPhoto(ImageSource.gallery),
 
-                    icon: const Icon(Icons.photo_outlined),
+                    icon: const Icon(Icons.photo_outlined, color: Colors.white),
 
-                    label: const Text("Gallery"),
+                    label: const Text(
+                      "Gallery",
+                      style: TextStyle(color: Colors.white),
+                    ),
 
                     style: OutlinedButton.styleFrom(
                       foregroundColor: const Color(0xFFD94005),
 
-                      side: const BorderSide(color: Color(0xFFD94005)),
+                      side: const BorderSide(color: Color(0xFFFFFFFF)),
 
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
