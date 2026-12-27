@@ -7,7 +7,9 @@ import 'package:homechef_hub/screens/cloud_plan_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ChefListScreen extends StatefulWidget {
-  const ChefListScreen({super.key});
+  final bool isFirebaseConnected;
+
+  const ChefListScreen({super.key, required this.isFirebaseConnected});
 
   @override
   State<ChefListScreen> createState() => _ChefListScreenState();
@@ -16,9 +18,47 @@ class ChefListScreen extends StatefulWidget {
 class _ChefListScreenState extends State<ChefListScreen> {
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
+
     loadChefs();
+
+    if (!widget.isFirebaseConnected) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Row(
+              children: [
+                Icon(Icons.cloud_off_outlined, color: Colors.white),
+
+                SizedBox(width: 12),
+
+                Expanded(
+                  child: Text(
+                    "Firebase not connected - working offline",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            backgroundColor: Colors.red.shade700,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+
+            margin: const EdgeInsets.all(16),
+          ),
+        );
+      });
+    }
   }
 
   List<Chef> chefs = [
@@ -155,13 +195,16 @@ class _ChefListScreenState extends State<ChefListScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFFD94005),
         foregroundColor: Colors.white,
+
         title: const Text(
           "HomeChef Hub",
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
+
         centerTitle: true,
 
         actions: [
+          // Cloud Plan Screen
           IconButton(
             tooltip: "Cloud Plan",
             onPressed: () {
@@ -172,7 +215,16 @@ class _ChefListScreenState extends State<ChefListScreen> {
                 ),
               );
             },
-            icon: const Icon(Icons.cloud_outlined, size: 28),
+            icon: const Icon(Icons.cloud_outlined, size: 26),
+          ),
+
+          // Firebase Status Screen
+          IconButton(
+            tooltip: "Firebase Status",
+            onPressed: () {
+              Navigator.pushNamed(context, "/firebase-status");
+            },
+            icon: const Icon(Icons.local_fire_department_outlined, size: 28),
           ),
 
           const SizedBox(width: 8),

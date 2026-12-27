@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "219689990122",
+    "project_id": "homechef-hub-mb",
+    "storage_bucket": "homechef-hub-mb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:219689990122:android:af2eee36c27f132763e493",
+        "android_client_info": {
+          "package_name": "com.example.homechef_hub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCuYTspSUlJA5L4G73htygMMR4-bTfDB1U"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
