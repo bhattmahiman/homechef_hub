@@ -10,6 +10,10 @@ class Meal {
   final bool isAvailable;
   final Timestamp? createdAt;
 
+  // Session 6
+  final String? photoBase64;
+  final int? photoKb;
+
   Meal({
     required this.id,
     required this.title,
@@ -19,6 +23,8 @@ class Meal {
     required this.isVeg,
     required this.isAvailable,
     this.createdAt,
+    this.photoBase64,
+    this.photoKb,
   });
 
   factory Meal.fromMap(String id, Map<String, dynamic> data) {
@@ -27,10 +33,18 @@ class Meal {
       title: data["title"] as String? ?? "",
       chefName: data["chefName"] as String? ?? "",
       city: data["city"] as String? ?? "",
+
       pricePerPlate: (data["pricePerPlate"] as num?)?.toInt() ?? 0,
+
       isVeg: data["isVeg"] as bool? ?? false,
+
       isAvailable: data["isAvailable"] as bool? ?? true,
+
       createdAt: data["createdAt"] as Timestamp?,
+
+      photoBase64: data["photoBase64"] as String?,
+
+      photoKb: (data["photoKb"] as num?)?.toInt(),
     );
   }
 
@@ -43,6 +57,10 @@ class Meal {
       "isVeg": isVeg,
       "isAvailable": isAvailable,
       "createdAt": createdAt ?? FieldValue.serverTimestamp(),
+
+      if (photoBase64 != null) "photoBase64": photoBase64,
+
+      if (photoKb != null) "photoKb": photoKb,
     };
   }
 }

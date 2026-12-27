@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:homechef_hub/widgets/photo_strip.dart';
 
 import '../models/meal.dart';
 
@@ -21,10 +24,23 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
   bool isVeg = true;
   bool isSaving = false;
+  String? selectedPhoto;
 
   // Save meal to Firestore
   Future<void> saveMeal() async {
     if (isSaving || !_formKey.currentState!.validate()) {
+      return;
+    }
+
+    // Check whether image is selected
+    if (selectedPhoto == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please select a meal photo"),
+          backgroundColor: Colors.orange,
+        ),
+      );
+
       return;
     }
 
@@ -33,17 +49,58 @@ class _AddMealScreenState extends State<AddMealScreen> {
     });
 
     try {
+      // Load selected image from assets
+      final data = await rootBundle.load(selectedPhoto!);
+
+      // Convert ByteData into Uint8List
+      final bytes = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+
+      // Calculate original image size
+      final int photoKb = (bytes.length / 1000).ceil();
+
+      // Maximum image size 150000 bytes
+      if (bytes.length > 150000) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Photo too large: $photoKb KB, limit 150 KB"),
+
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+
+        return;
+      }
+
+      // Convert image into Base64
+      final String photoBase64 = base64Encode(bytes);
+
+      // Create meal object
       final meal = Meal(
         id: "",
         title: titleController.text.trim(),
         chefName: chefNameController.text.trim(),
         city: cityController.text.trim(),
+
         pricePerPlate: int.parse(priceController.text.trim()),
+
         isVeg: isVeg,
         isAvailable: true,
+
+        photoBase64: photoBase64,
+        photoKb: photoKb,
       );
 
+      // Save meal to Firestore
       await FirebaseFirestore.instance.collection("meals").add(meal.toMap());
+
+      debugPrint("Meal saved successfully");
+      debugPrint("Photo size: $photoKb KB");
 
       if (!mounted) return;
 
@@ -59,11 +116,13 @@ class _AddMealScreenState extends State<AddMealScreen> {
         SnackBar(content: Text(message), backgroundColor: Colors.red),
       );
     } catch (e) {
+      debugPrint("Save meal error: $e");
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Something went wrong"),
+          content: Text("Unable to load or save the meal photo"),
           backgroundColor: Colors.red,
         ),
       );
@@ -305,7 +364,73 @@ class _AddMealScreenState extends State<AddMealScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 30),
+                  const SizedBox(height: 25),
+
+                  const Text(
+                    "Meal Photo",
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+
+                  const SizedBox(height: 5),
+
+                  const Text(
+                    "Select a photo for your meal. Maximum size 150 KB.",
+                    style: TextStyle(color: Colors.grey, fontSize: 13),
+                  ),
+
+                  const SizedBox(height: 15),
+
+                  IgnorePointer(
+                    ignoring: isSaving,
+
+                    child: PhotoStrip(
+                      selectedPhoto: selectedPhoto,
+
+                      onPhotoSelected: (photo) {
+                        setState(() {
+                          selectedPhoto = photo;
+                        });
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  if (selectedPhoto != null)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE8F5E9),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.check_circle_outline,
+                            color: Colors.green,
+                            size: 20,
+                          ),
+
+                          const SizedBox(width: 8),
+
+                          Expanded(
+                            child: Text(
+                              "Selected: ${selectedPhoto!.split('/').last}",
+
+                              style: const TextStyle(
+                                color: Colors.green,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  const SizedBox(height: 25),
 
                   // Save Button
                   SizedBox(

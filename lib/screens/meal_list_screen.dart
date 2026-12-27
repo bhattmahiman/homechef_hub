@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:homechef_hub/widgets/meal_photo.dart';
 
 import '../models/meal.dart';
 
@@ -248,24 +249,9 @@ class _MealListScreenState extends State<MealListScreen> {
 
               children: [
                 // Meal Icon
-                Container(
-                  height: 70,
-                  width: 70,
-
-                  decoration: BoxDecoration(
-                    color: available
-                        ? const Color(0xFFFFE5D9)
-                        : Colors.grey.shade300,
-
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-
-                  child: Icon(
-                    Icons.restaurant_menu_rounded,
-                    size: 35,
-
-                    color: available ? const Color(0xFFD94005) : Colors.grey,
-                  ),
+                MealPhoto(
+                  photoBase64: meal.photoBase64,
+                  isAvailable: meal.isAvailable,
                 ),
 
                 const SizedBox(width: 14),
@@ -390,6 +376,31 @@ class _MealListScreenState extends State<MealListScreen> {
                               : Colors.grey,
                         ),
                       ),
+
+                      if (meal.photoKb != null) ...[
+                        const SizedBox(height: 6),
+
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.image_outlined,
+                              size: 15,
+                              color: Colors.grey,
+                            ),
+
+                            const SizedBox(width: 5),
+
+                            Text(
+                              "${meal.photoKb} KB",
+
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
