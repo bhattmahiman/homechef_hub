@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:homechef_hub/screens/add_meal_screen.dart';
+import 'package:homechef_hub/screens/cloud_plan_screen.dart';
+import 'package:homechef_hub/screens/meal_list_screen.dart';
 
 import 'firebase_options.dart';
 import 'screens/chef_list_screen.dart';
@@ -62,8 +65,16 @@ class MyApp extends StatelessWidget {
 
         "/signup": (context) => const SignupScreen(),
 
-        "/home": (context) =>
+        "/home": (context) => isFirebaseConnected
+            ? const MealListScreen()
+            : const ChefListScreen(isFirebaseConnected: false),
+
+        "/add-meal": (context) => const AddMealScreen(),
+
+        "/chefs": (context) =>
             ChefListScreen(isFirebaseConnected: isFirebaseConnected),
+
+        "/cloud-plan": (context) => const CloudPlanScreen(),
 
         "/firebase-status": (context) =>
             FirebaseStatusScreen(isFirebaseConnected: isFirebaseConnected),
